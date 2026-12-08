@@ -987,6 +987,61 @@ def standarize(v):
     return (v - np.mean(v)) / np.std(v)
 
 
+# Dense N x N analysis (pairwise distances, contact matrices, PC1) costs
+# 8 N^2 bytes: ~180 GB at 150k beads. Above this many beads, analyses work on
+# bin-averaged coordinates instead (the same coarse-graining the server's
+# Hi-C validation applies), which bounds memory by this constant, not by N.
+MAX_ANALYSIS_BEADS = 5000
+
+
+def bin_coords(V, max_bins=MAX_ANALYSIS_BEADS, values=None):
+    """Average consecutive beads into at most ``max_bins`` bins.
+
+    Parameters
+    ----------
+    V : ndarray (N, 3). Non-finite rows are ignored in the averages.
+    values : optional (N,) per-bead track (e.g. compartment labels). Averaged
+        over the *labelled* (non-zero, finite) beads of each bin, 0 where a
+        bin has none.
+
+    Returns
+    -------
+    centers (n, 3), binned_values (n,) or None, bin_of_bead (N,).
+    Unchanged inputs (n == N) are returned as is when N <= max_bins.
+    """
+    V = np.asarray(V, dtype=np.float64)
+    N = len(V)
+    if N <= max_bins:
+        return V, (None if values is None else np.asarray(values)), np.arange(N)
+
+    bin_of = (np.arange(N, dtype=np.int64) * max_bins) // N
+    finite = np.isfinite(V).all(axis=1)
+    w = finite.astype(np.float64)
+    cnt = np.bincount(bin_of, weights=w, minlength=max_bins)
+    centers = np.full((max_bins, 3), np.nan)
+    ok = cnt > 0
+    for k in range(3):
+        sums = np.bincount(bin_of, weights=np.where(finite, V[:, k], 0.0), minlength=max_bins)
+        centers[ok, k] = sums[ok] / cnt[ok]
+
+    out = None
+    if values is not None:
+        vals = np.asarray(values, dtype=np.float64)
+        lab = np.isfinite(vals) & (vals != 0)
+        lc = np.bincount(bin_of, weights=lab.astype(np.float64), minlength=max_bins)
+        ls = np.bincount(bin_of, weights=np.where(lab, vals, 0.0), minlength=max_bins)
+        out = np.divide(ls, lc, out=np.zeros(max_bins), where=lc > 0)
+    return centers, out, bin_of
+
+
+def mean_pairwise_distance(V, max_beads=MAX_ANALYSIS_BEADS):
+    """Mean pairwise distance, from an evenly strided subsample if N is large."""
+    V = np.asarray(V, dtype=np.float64)
+    if len(V) > max_beads:
+        V = V[np.linspace(0, len(V) - 1, max_beads).astype(np.int64)]
+    return float(np.mean(distance.cdist(V, V)))
+
+
 def structure_to_heatmap(V):
     """Convert (N, 3) bead coordinates to a contact-like heatmap.
 

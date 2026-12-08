@@ -13,7 +13,7 @@ from scipy.stats import gaussian_kde, rankdata
 from matplotlib.lines import Line2D
 import matplotlib.colors as mcolors
 from mpl_toolkits.mplot3d import Axes3D
-from .utils import get_coordinates_cif, oe_matrix
+from .utils import get_coordinates_cif, oe_matrix, bin_coords, MAX_ANALYSIS_BEADS
 from .hic_force import get_boltzmann_p_func, auto_contact_scale
 
 logger = logging.getLogger(__name__)
@@ -943,11 +943,23 @@ def get_heatmap(
     # auto-calibrated from this structure's own pairwise-distance
     # distribution (see docstring).
     # ------------------------------------------------------------
-    D = distance.cdist(V, V, metric="euclidean")
-
+    # Calibrate on the full structure (sampled pairs, cheap), then bin large
+    # structures before the dense N x N distance matrix (8 N^2 bytes).
     rc_eff = rc if rc is not None else 1.0
     if auto_scale:
         calibrated = auto_contact_scale(V, percentile=auto_scale_percentile)
+        auto_scale_done = True
+    else:
+        auto_scale_done = False
+
+    binned = len(V) > MAX_ANALYSIS_BEADS
+    if binned:
+        logger.info(f"Structure has {len(V)} beads: binning to {MAX_ANALYSIS_BEADS} for the contact map")
+        V, _, _ = bin_coords(V, MAX_ANALYSIS_BEADS)
+        V = V[np.isfinite(V).all(axis=1)]
+    D = distance.cdist(V, V, metric="euclidean")
+
+    if auto_scale_done:
         rc_eff = calibrated
         logger.info(
             f"Auto-calibrated contact scale: {calibrated:.4f} nm "
@@ -997,8 +1009,8 @@ def get_heatmap(
         im = ax.imshow(disp, cmap=_HIC_CMAP, vmin=-1.0, vmax=1.0, interpolation="nearest")
 
         ax.set_title("Structure-derived Contact Map (OE-normalised)", fontsize=12, fontweight="bold")
-        ax.set_xlabel("Bead index")
-        ax.set_ylabel("Bead index")
+        ax.set_xlabel("Bead bin" if binned else "Bead index")
+        ax.set_ylabel("Bead bin" if binned else "Bead index")
 
         cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
         cbar.set_label("log2(O/E), gamma-stretched  (enriched ↑ / depleted ↓)")

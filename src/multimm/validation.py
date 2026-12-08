@@ -7,7 +7,7 @@ import scipy.ndimage as ndimage
 from scipy.spatial import distance
 from scipy.stats import pearsonr, spearmanr, mannwhitneyu
 
-from .utils import get_coordinates_cif, oe_matrix, bead_contact_density, align_pc1_sign
+from .utils import get_coordinates_cif, oe_matrix, bead_contact_density, align_pc1_sign, bin_coords, MAX_ANALYSIS_BEADS
 from .read_hic import (
     pool_to_n_beads as _pool_to_n_beads,
     preprocess_hic_matrix, denoise_contact_matrix,
@@ -1206,6 +1206,18 @@ def validate_compartments(
         _log.warning("validate_compartments: compartment track shorter than structure, skipping.")
         return {}
 
+    if N > MAX_ANALYSIS_BEADS:
+        # A dense N x N contact matrix is 8 N^2 bytes (~180 GB at 150k beads).
+        # Compare at coarse resolution: bin-averaged coordinates and track.
+        _log.info(
+            f"validate_compartments: {N} beads -> binning to {MAX_ANALYSIS_BEADS} "
+            "bins to keep the contact matrix tractable."
+        )
+        coords, Cs, _ = bin_coords(coords, MAX_ANALYSIS_BEADS, values=Cs)
+        finite = np.isfinite(coords).all(axis=1)
+        coords = np.where(finite[:, None], coords, 0.0)
+        Cs = np.where(finite, Cs, 0.0)
+
     contact = _coords_to_inv_contact_f32(coords, eps=eps).astype(np.float64, copy=False)
     pc1 = pc1_of_oe(contact)
 
@@ -1230,7 +1242,7 @@ def validate_compartments(
 
     log_table(
         [
-            ("N labelled beads", f"{int(valid.sum())}"),
+            ("N labelled beads/bins", f"{int(valid.sum())}"),
             ("Derived PC1 |r| vs input track", f"{r_abs:.3f}  (p={p:.2e})" if np.isfinite(p) else f"{r_abs:.3f}"),
             ("Sign-call accuracy", f"{accuracy:.1%}"),
             ("A-compartment sensitivity", f"{sens_a:.1%}" if np.isfinite(sens_a) else "n/a"),

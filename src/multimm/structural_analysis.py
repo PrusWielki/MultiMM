@@ -23,6 +23,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy.spatial import ConvexHull, distance
+
+from .utils import mean_pairwise_distance
 from scipy.stats import gaussian_kde, gamma as _gamma_dist
 from sklearn.decomposition import PCA
 
@@ -120,8 +122,7 @@ def analyze_structure(V, save_path, name="structure"):
     Ree = np.linalg.norm(V[-1] - V[0])
 
     # pairwise distances
-    dmat = distance.cdist(V, V)
-    mean_dist = np.mean(dmat)
+    mean_dist = mean_pairwise_distance(V)
 
     # convex hull
     try:
