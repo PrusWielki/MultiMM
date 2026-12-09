@@ -11,7 +11,7 @@ A config file is a plain text file in **INI format**: a list of `KEY = value` li
 - **Comments** start with `;` or `#`, either on their own line or after a value.
 - **Booleans** can be `True`/`False`, `yes`/`no` or `1`/`0`.
 - **Numbers** are written plainly. Large integers may use underscores for readability, for example `160_000_000`.
-- **Quantities** (a value with a unit) are written as a number, a space and a unit name: `0.1 nanometer`, `310 kelvin`, `1 femtosecond`, `300000.0 kilojoules_per_mole/nanometer**2`. A bare number is *not* accepted for these keys.
+- **Quantities** (a value with a unit) are written as a number, a space and a unit name: `1.0 nanometer`, `310 kelvin`, `1 femtosecond`, `300000.0 kilojoules_per_mole/nanometer**2`. A bare number is *not* accepted for these keys.
 - **Empty or missing** means "not used". An empty value for an optional path, for example `HIC_PATH =`, is the same as not setting it.
 - **Paths** can be absolute or relative to the folder where you run the command.
 - **Chromosomes** are written as `chr1` or just `1`.
@@ -77,7 +77,7 @@ Remember that a preset overwrites some parameters ([Advanced options](../model/a
 Backbone, force-field and simulation parameters have sensible defaults and mostly do not need to be set. When you do, remember the units and the model scales ([Units and scales](../model/scales.md)):
 
 ```ini
-POL_HARMONIC_BOND_R0 = 0.1 nanometer
+POL_HARMONIC_BOND_R0 = 1.0 nanometer
 POL_HARMONIC_ANGLE_CONSTANT_K = 200.0 kilojoules_per_mole/radian**2
 EV_FORCE_TYPE = gaussian_core
 LE_LOOP_FORCE_TYPE = fene_soft

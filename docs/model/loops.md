@@ -42,8 +42,8 @@ Each loop is a bond with rest length $r_0=d_\ell$ (or `LE_HARMONIC_BOND_R0` if `
 | `LE_LOOP_FORCE_TYPE` | Energy per loop | Behaviour |
 |---|---|---|
 | `harmonic` (**default**) | $\dfrac{k}{2}\,x^2$ | Classic spring. The restoring force grows without limit as the loop is stretched, so every loop is enforced strictly. Best when you trust the loop calls. |
-| `fene_soft` | $\dfrac{k\,x^2}{1+\alpha x^2},\ \alpha=\dfrac1{r_0^2}$ | Quadratic for small $x$ (note: $k x^2$, *twice* the harmonic stiffness) but **saturates** at $k\,r_0^2$ (300 kJ/mol for the defaults). A badly violated loop stops pulling harder. |
-| `gaussian_tether` | $k\left(1-e^{-x^2/\sigma^2}\right),\ \sigma=\dfrac{r_0}{2}$ | A smooth well that is zero at the target and **flat at $k$ far away** (30 000 kJ/mol for the defaults, but note that this plateau is an *energy*, while for the other two $k$ is a spring constant). The force vanishes for very stretched loops, and near the target the curvature is $4k/r_0^2$, which is much stiffer than the others. |
+| `fene_soft` | $\dfrac{k\,x^2}{1+\alpha x^2},\ \alpha=\dfrac1{r_0^2}$ | Quadratic for small $x$ (note: $k x^2$, *twice* the harmonic stiffness) but **saturates** at $k\,r_0^2$ (50 to 200 kJ/mol for the defaults, depending on the loop distance $r_0$). A badly violated loop stops pulling harder. |
+| `gaussian_tether` | $k\left(1-e^{-x^2/\sigma^2}\right),\ \sigma=\dfrac{r_0}{2}$ | A smooth well that is zero at the target and **flat at $k$ far away** (5 000 kJ/mol for the defaults, but note that this plateau is an *energy*, while for the other two $k$ is a spring constant). The force vanishes for very stretched loops, and near the target the curvature is $4k/r_0^2$, which is much stiffer than the others. |
 
 The two bounded forms are meant for noisy or partly inconsistent loop sets (loops from different cells, false positives): with a harmonic bond one wrong loop can distort the structure, while a bounded bond limits the damage. Because $k$ means different things in the three forms, **re-tune `LE_HARMONIC_BOND_K` when you switch the form**.
 
@@ -72,8 +72,8 @@ A bond between two beads pins a loop in the chain. Many loops with anchors in th
     | `LOOPS_PATH` | none | `.bedpe` file with loops. **Required** while `LE_USE_HARMONIC_BOND` is `True`. |
     | `LE_USE_HARMONIC_BOND` | `True` | Add loop bonds |
     | `LE_LOOP_FORCE_TYPE` | `harmonic` | Bond shape |
-    | `LE_HARMONIC_BOND_K` | 30 000 kJ mol⁻¹ nm⁻² | Stiffness $k$ |
-    | `LE_HARMONIC_BOND_R0` | 0.1 nm | Distance when `LE_FIXED_DISTANCES = True` (also the EV size $\sigma$) |
+    | `LE_HARMONIC_BOND_K` | 5 000 kJ mol⁻¹ nm⁻² | Stiffness $k$ |
+    | `LE_HARMONIC_BOND_R0` | 0.2 nm | Distance when `LE_FIXED_DISTANCES = True` (also the EV size $\sigma$) |
     | `LE_FIXED_DISTANCES` | `False` | Fixed or strength-derived distances |
     | `DOWNSAMPLING_PROB` | 1.0 | Fraction of loops kept |
 

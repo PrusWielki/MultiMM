@@ -375,7 +375,7 @@ class SimulationConfig(BaseModel):
     SAVE_PLOTS: Boolean = Field(default=True, description="Save plots.")
     POL_USE_HARMONIC_BOND: Boolean = Field(default=True, description="Use harmonic bond interaction.")
     POL_HARMONIC_BOND_R0: OpenMMQuantity = Field(
-        default="0.1 nanometer", description="harmonic bond distance equilibrium constant"
+        default="1.0 nanometer", description="harmonic bond distance equilibrium constant"
     )
     POL_HARMONIC_BOND_K: OpenMMQuantity = Field(
         default="300000.0 kilojoules_per_mole/nanometer**2",
@@ -397,10 +397,10 @@ class SimulationConfig(BaseModel):
         description="For fixed distances between loops. False if you want to correlate with the hatmap strength.",
     )
     LE_HARMONIC_BOND_R0: OpenMMQuantity = Field(
-        default="0.1 nanometer", description="harmonic bond distance equilibrium constant"
+        default="0.2 nanometer", description="harmonic bond distance equilibrium constant"
     )
     LE_HARMONIC_BOND_K: OpenMMQuantity = Field(
-        default="30000.0 kilojoules_per_mole/nanometer**2",
+        default="5000.0 kilojoules_per_mole/nanometer**2",
         description="harmonic bond force constant (fixed unit: kJ/mol/nm^2)",
     )
     EV_USE_EXCLUDED_VOLUME: Boolean = Field(default=True, description="Use excluded volume.")
@@ -424,7 +424,7 @@ class SimulationConfig(BaseModel):
     COB_EB: float = Field(default=2.0, description="Energy strength for B compartment.")
     COB_CUTOFF: float = Field(
         default=5.0, gt=0,
-        description="Cutoff of the compartment and subcompartment forces, in bond lengths b0 (5 = 0.5 nm). Pairs farther apart feel no force.",
+        description="Cutoff of the compartment and subcompartment forces, in bond lengths b0 (5 = 5 nm). Pairs farther apart feel no force.",
     )
     SCB_USE_SUBCOMPARTMENT_BLOCKS: Boolean = Field(default=False, description="Use Subcompartment Blocks.")
     SCB_DISTANCE: Optional[OpenMMQuantity] = Field(default=None, description="Block copolymer equilibrium distance for chromosomal blocks.")

@@ -605,8 +605,8 @@ class MultiMM:
 
             self.comp_force.setEnergyFunction(
                 "-E * exp(-r/lambda) / r; "
-                "E = (Ea*(delta(s1-1)+delta(s1-2))*(delta(s1-1)+delta(s1-2)) + "
-                "Eb*(delta(s1+1)+delta(s1+2))*(delta(s1+1)+delta(s1+2)))"
+                "E = (Ea*(delta(s1-1)+delta(s1-2))*(delta(s2-1)+delta(s2-2)) + "
+                "Eb*(delta(s1+1)+delta(s1+2))*(delta(s2+1)+delta(s2+2)))"
             )
 
             self.comp_force.addGlobalParameter("lambda", self.r_comp)
@@ -1633,10 +1633,9 @@ class MultiMM:
         nuc_interpol = NucleosomeInterpolation(
             get_coordinates_cif(self.save_path + "model/MultiMM_minimized.cif"),
             self.atacseq,
-            self.args.MAX_NUCS_PER_BEAD,
-            self.args.NUC_RADIUS,
-            self.args.POINTS_PER_NUC,
-            self.args.PHI_NORM,
+            nuc_radius=self.args.NUC_RADIUS,
+            points_per_nuc=self.args.POINTS_PER_NUC,
+            phi_norm=self.args.PHI_NORM,
         )
         Vnuc = nuc_interpol.interpolate_structure_with_nucleosomes()
         write_mmcif_chrom(Vnuc, path=self.save_path + "model/MultiMM_minimized_with_nucs.cif")

@@ -58,8 +58,9 @@ def test_documented_defaults(default_config, name, value):
 
 
 def test_quantity_defaults(default_config):
-    assert default_config.POL_HARMONIC_BOND_R0.value_in_unit(nanometer) == pytest.approx(0.1)
-    assert default_config.LE_HARMONIC_BOND_R0.value_in_unit(nanometer) == pytest.approx(0.1)
+    assert default_config.POL_HARMONIC_BOND_R0.value_in_unit(nanometer) == pytest.approx(1.0)
+    assert default_config.LE_HARMONIC_BOND_R0.value_in_unit(nanometer) == pytest.approx(0.2)
+    assert default_config.LE_HARMONIC_BOND_K._value == pytest.approx(5000.0)
     assert default_config.SIM_TEMPERATURE.value_in_unit(kelvin) == pytest.approx(310.0)
 
 

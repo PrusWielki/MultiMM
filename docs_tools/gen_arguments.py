@@ -105,7 +105,7 @@ def fmt_type(t):
 used = set()
 lines = ["# All arguments", "",
          "*This page is generated from `src/multimm/config.py` by `docs_tools/gen_arguments.py`, so names, types and defaults always match the code. Descriptions are shortened here; `MultiMM --help` and the model pages give the full text.*", "",
-         "Types: `quantity` is a number with a unit written as text, for example `0.1 nanometer` or `310 kelvin` ([syntax](../model/scales.md)); `bool` accepts `True/False`, `yes/no`, `1/0`. "
+         "Types: `quantity` is a number with a unit written as text, for example `1.0 nanometer` or `310 kelvin` ([syntax](../model/scales.md)); `bool` accepts `True/False`, `yes/no`, `1/0`. "
          "\"*none*\" means the argument is empty by default. Arguments marked **unused** are accepted but not read anywhere in the current code.", ""]
 for title, intro, keys in SECTIONS:
     lines += [f"## {title}", "", intro, "", "| Argument | Type | Default | Description |", "|---|---|---|---|"]

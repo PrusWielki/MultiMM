@@ -27,15 +27,15 @@ Two properties make it ideal as a chromatin starting point:
 2. **Locality and nesting.** The first $8^k$ points fill a cube of side $2^k$ completely, and points that are close along the curve stay close in space. A stretch of consecutive beads (a chromosome) therefore occupies a compact, contiguous region. This is exactly the picture of **chromosome territories**, and it is also why the curve resembles the *fractal globule*, a knot-free compact polymer state often used to describe chromatin.
 
 !!! info "In MultiMM"
-    MultiMM takes the first $N$ points of a 3D Hilbert curve of order $p=8$ (a $256^3$ lattice) and uses them as bead positions. The lattice spacing is one unit, which is written to the structure file as 1 Å $=0.1$ nm, the same as the bond length $b_0$ (see [Units and scales](scales.md)). The chain therefore starts with bonds that are already at their rest length.
+    MultiMM takes the first $N$ points of a 3D Hilbert curve of order $p=8$ (a $256^3$ lattice) and uses them as bead positions. The lattice spacing is one unit, which is written to the structure file as 1 Å $=0.1$ nm, independent of the bond length $b_0$ (see [Units and scales](scales.md)). With the default $b_0=1.0$ nm the chain therefore starts with bonds at a tenth of their rest length, and the energy minimisation expands it.
 
-    The bounding cube of the curve has volume about $N b_0^3$, whereas the nuclear sphere has volume $\tfrac{4\pi}{3}R_2^3\approx4.2\,N b_0^3$. The initial structure thus fills roughly a quarter of the container: compact, but with room to expand and rearrange.
+    The bounding cube of the curve has volume about $N\,(0.1\,\text{nm})^3$, whereas the nuclear sphere has volume $\tfrac{4\pi}{3}R_2^3\approx4.2\,N b_0^3$. With the default $b_0$ the initial structure thus fills a small fraction of the container (about 0.02%): very compact, with plenty of room to expand during minimisation.
 
 In a genome-wide run all chromosomes are concatenated into **one chain**, with one block of beads per chromosome. Bonds and angles are not applied across chromosome boundaries, so chromosomes remain separate polymers although they share one Hilbert curve. With `SHUFFLE_CHROMS = True` the order of chromosomes along the chain is randomised before the curve is laid down (seeded by `SHUFFLING_SEED`), which changes which chromosomes start as neighbours. This is useful for ensembles, because the final arrangement of territories should not depend on an arbitrary order.
 
 ## Alternative starting structures
 
-All other options place beads with a nominal step of one unit ($=b_0$). They are mostly useful for testing, for ensembles that should forget the Hilbert order, or for small regions where compaction is not an issue.
+All other options place beads with a nominal step of one unit (0.1 nm). They are mostly useful for testing, for ensembles that should forget the Hilbert order, or for small regions where compaction is not an issue.
 
 | `INITIAL_STRUCTURE_TYPE` | Construction | Typical use |
 |---|---|---|

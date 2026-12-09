@@ -104,7 +104,7 @@ where $r_\text{nuc}$ is the nucleosome radius (`NUC_RADIUS`, 0.1) and $n_\text{m
 **Shape.** Each nucleosome is a short **helix** of radius $r_\text{nuc}$, height $r_\text{nuc}$ and **1.65 turns** (the DNA wraps about 1.65 times around the histone core), drawn with `POINTS_PER_NUC` points (20). Successive nucleosomes are placed at equal spacing along the segment between two beads, offset sideways in a **zigzag** by half a linker length ($3.45\,r_\text{nuc}/2$, randomly scaled between 0.5 and 1.5), and rotated by a constant angle `PHI_NORM` ($\pi/5$) between neighbours, which mimics the zigzag chromatin fibre.
 
 !!! warning "Known issue: not functional in this release"
-    The step cannot currently run. The modelling-level code always resets `NUC_DO_INTERPOLATION` to `False` and `ATACSEQ_PATH` to none, and, in addition, the call that builds the nucleosomes passes its arguments in a different order from the function signature (`MAX_NUCS_PER_BEAD` is also ignored: $n_\text{max}$ is always computed from `NUC_RADIUS`). The output file `model/MultiMM_minimized_with_nucs.cif` is therefore not produced. The description above is how the method is designed to work.
+    The step cannot currently run. The modelling-level code always resets `NUC_DO_INTERPOLATION` to `False` and `ATACSEQ_PATH` to none (`MAX_NUCS_PER_BEAD` is also ignored: $n_\text{max}$ is always computed from `NUC_RADIUS`). The output file `model/MultiMM_minimized_with_nucs.cif` is therefore not produced. The description above is how the method is designed to work.
 
 !!! info "In MultiMM"
     | Key | Default |

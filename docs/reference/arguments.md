@@ -2,7 +2,7 @@
 
 *This page is generated from `src/multimm/config.py` by `docs_tools/gen_arguments.py`, so names, types and defaults always match the code. Descriptions are shortened here; `MultiMM --help` and the model pages give the full text.*
 
-Types: `quantity` is a number with a unit written as text, for example `0.1 nanometer` or `310 kelvin` ([syntax](../model/scales.md)); `bool` accepts `True/False`, `yes/no`, `1/0`. "*none*" means the argument is empty by default. Arguments marked **unused** are accepted but not read anywhere in the current code.
+Types: `quantity` is a number with a unit written as text, for example `1.0 nanometer` or `310 kelvin` ([syntax](../model/scales.md)); `bool` accepts `True/False`, `yes/no`, `1/0`. "*none*" means the argument is empty by default. Arguments marked **unused** are accepted but not read anywhere in the current code.
 
 ## Run and hardware
 
@@ -71,7 +71,7 @@ Bonds, angles and excluded volume ([model](../model/backbone.md)).
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `POL_USE_HARMONIC_BOND` | bool | `True` | Use harmonic bond interaction. |
-| `POL_HARMONIC_BOND_R0` | quantity | `0.1 nanometer` | Harmonic bond distance equilibrium constant. |
+| `POL_HARMONIC_BOND_R0` | quantity | `1.0 nanometer` | Harmonic bond distance equilibrium constant. |
 | `POL_HARMONIC_BOND_K` | quantity | `300000.0 kilojoules_per_mole/nanometer**2` | Harmonic bond force constant (fixed unit. |
 | `POL_USE_HARMONIC_ANGLE` | bool | `True` | Use harmonic angle interaction. |
 | `POL_HARMONIC_ANGLE_R0` | quantity | `3.141592653589793 radian` | Harmonic angle distance equilibrium constant. |
@@ -91,8 +91,8 @@ Loop bonds from a `.bedpe` file ([model](../model/loops.md)).
 | `LE_USE_HARMONIC_BOND` | bool | `True` | Use harmonic bond interaction for long range loops. |
 | `LE_LOOP_FORCE_TYPE` | str | `harmonic` | Loop extrusion bond functional form. Options: harmonic, fene_soft, gaussian_tether. |
 | `LE_FIXED_DISTANCES` | bool | `False` | For fixed distances between loops. |
-| `LE_HARMONIC_BOND_R0` | quantity | `0.1 nanometer` | Harmonic bond distance equilibrium constant. |
-| `LE_HARMONIC_BOND_K` | quantity | `30000.0 kilojoules_per_mole/nanometer**2` | Harmonic bond force constant (fixed unit. |
+| `LE_HARMONIC_BOND_R0` | quantity | `0.2 nanometer` | Harmonic bond distance equilibrium constant. |
+| `LE_HARMONIC_BOND_K` | quantity | `5000.0 kilojoules_per_mole/nanometer**2` | Harmonic bond force constant (fixed unit. |
 
 ## Compartments and chromosomes
 
@@ -105,7 +105,7 @@ A/B, subcompartment and chromosome-territory forces ([model](../model/compartmen
 | `COB_DISTANCE` | quantity | *none* | Block copolymer equilibrium distance for chromosomal blocks. **(unused)** |
 | `COB_EA` | float | `1.0` | Energy strength for A compartment. |
 | `COB_EB` | float | `2.0` | Energy strength for B compartment. |
-| `COB_CUTOFF` | float | `5.0` | Cutoff of the compartment and subcompartment forces, in bond lengths b0 (5 = 0.5 nm). |
+| `COB_CUTOFF` | float | `5.0` | Cutoff of the compartment and subcompartment forces, in bond lengths b0 (5 = 5 nm). |
 | `SCB_USE_SUBCOMPARTMENT_BLOCKS` | bool | `False` | Use Subcompartment Blocks. |
 | `SCB_FORCE_TYPE` | str | `gaussian` | Subcompartment block interaction functional form. Options: gaussian, yukawa, theta. |
 | `SCB_DISTANCE` | quantity | *none* | Block copolymer equilibrium distance for chromosomal blocks. **(unused)** |
