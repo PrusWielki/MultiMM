@@ -642,6 +642,7 @@ def viz_gene_structure(V, start, end, r=0.1, cmap="coolwarm", save_path=None):
         plotter.show(screenshot=save_path)
     else:
         plotter.show()
+    plotter.close()
 
 
 # ----- gene annotation -----
@@ -672,19 +673,18 @@ def save_chimera_genes_cmd(genes, cmd_filename="genes_coloring.cmd"):
 
 def viz_gene_annotation(V, genes, r=0.2, save_path=None):
     """3D structure: grey chain, each gene coloured (targets red), labelled."""
-    cols = [mcolors.to_rgb(_GENE_BG)] * len(V)
+    cols = np.broadcast_to(np.asarray(mcolors.to_rgb(_GENE_BG), dtype=np.float32), (len(V), 3)).copy()
+    gene_cols = _gene_colors(genes)
     # long genes first so short ones stay visible when genes overlap
     for i in sorted(range(len(genes)), key=lambda i: -(genes["end"].iloc[i] - genes["start"].iloc[i])):
         g = genes.iloc[i]
-        c = mcolors.to_rgb(_gene_colors(genes)[i])
-        for b in range(g.bead_start, g.bead_end + 1):
-            cols[b] = c
+        cols[g.bead_start : g.bead_end + 1] = mcolors.to_rgb(gene_cols[i])
     pl = pv.Plotter(off_screen=bool(save_path))
     pl.set_background("white")
-    # draw bead by bead so every gene gets its own colour
-    for i in range(len(V) - 1):
-        seg = pv.Line(V[i], V[i + 1]).tube(radius=r)
-        pl.add_mesh(seg, color=cols[i], smooth_shading=True)
+    polyline = polyline_from_points(V)
+    polyline["rgb"] = (cols * 255).astype(np.uint8)
+    polymer = polyline.tube(radius=r)
+    pl.add_mesh(polymer, scalars="rgb", rgb=True, smooth_shading=True)
     pts, labs = [], []
     for i in _label_order(genes):
         g = genes.iloc[i]
@@ -697,6 +697,7 @@ def viz_gene_annotation(V, genes, r=0.2, save_path=None):
         pl.show(screenshot=save_path)
     else:
         pl.show()
+    pl.close()
 
 
 def plot_gene_track(genes, n_beads, centres=None, save_path=None):
@@ -1212,6 +1213,9 @@ def plot_hic_comparison(
     high_percentile: float = 99.0,
     rw_matrix: "np.ndarray | None" = None,
     shared_scale: bool = False,
+    sim_oe: "np.ndarray | None" = None,
+    exp_oe: "np.ndarray | None" = None,
+    rw_oe: "np.ndarray | None" = None,
 ) -> None:
     """Save a side-by-side heatmap figure comparing simulated vs. experimental
     Hi-C (plus an optional random-walk null-model panel if *rw_matrix* is given).
@@ -1250,9 +1254,12 @@ def plot_hic_comparison(
     # heatmaps", not "heatmap of the average structure") — see _accumulate_ensemble /
     # _rw_baseline_contact in validation.py. OE normalisation is applied to
     # the raw (linear) matrices; log2(O/E) below is the display transform.
-    sim_oe = oe_matrix(sim_matrix)
-    exp_oe = oe_matrix(exp_matrix)
-    rw_oe  = oe_matrix(rw_matrix) if rw_matrix is not None else None
+    if sim_oe is None:
+        sim_oe = oe_matrix(sim_matrix)
+    if exp_oe is None:
+        exp_oe = oe_matrix(exp_matrix)
+    if rw_oe is None and rw_matrix is not None:
+        rw_oe = oe_matrix(rw_matrix)
 
     if shared_scale:
         # Pooled clip across every panel (see _joint_hic_clip) — literal

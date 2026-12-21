@@ -301,60 +301,51 @@ def build_init_mmcif(
         )
     # Define the initial coordinates of histones and the structure of DNA
     dna_points = compute_init_struct(n_dna, mode=curve, scale=scale)
-    # Write the positions in .mmcif file
-    atoms = ""
+    ends_set = set(chrom_ends.tolist())
+    ends_prev_set = {x - 1 for x in ends_set}
+    chain_idxs = np.searchsorted(chrom_ends, np.arange(n_dna), side="right").tolist()
+    xs = dna_points[:, 0].tolist()
+    ys = dna_points[:, 1].tolist()
+    zs = dna_points[:, 2].tolist()
 
-    ## DNA beads
+    # Write the positions in .mmcif file
+    atom_lines = []
     for i in range(n_dna):
-        chain_idx = np.searchsorted(chrom_ends, i)
-        if i in chrom_ends:
-            chain_idx += 1
-        [atom_type, res_name, atom_name, cl] = (
-            ["HETATM", "ALB", "CB", chr(65 + chain_idx)]
-            if (i in chrom_ends) | (i in chrom_ends - 1)
-            else ["ATOM", "ALA", "CA", chr(65 + chain_idx)]
-        )
-        atoms += "{0:} {1:} {2:} {3:} {4:} {5:} {6:} {7:} {8:} " "{9:} {10:.3f} {11:.3f} {12:.3f}\n".format(
-            atom_type,
-            i + 1,
-            "D",
-            atom_name,
-            ".",
-            res_name,
-            cl,
-            chain_idx,
-            i + 1,
-            "?",
-            dna_points[i, 0],
-            dna_points[i, 1],
-            dna_points[i, 2],
+        chain_idx = chain_idxs[i]
+        cl = chr(65 + chain_idx)
+        if (i in ends_set) or (i in ends_prev_set):
+            atom_type, res_name, atom_name = "HETATM", "ALB", "CB"
+        else:
+            atom_type, res_name, atom_name = "ATOM", "ALA", "CA"
+        atom_lines.append(
+            f"{atom_type} {i + 1} D {atom_name} . {res_name} {cl} {chain_idx} {i + 1} ? "
+            f"{xs[i]:.3f} {ys[i]:.3f} {zs[i]:.3f}\n"
         )
 
     # Write connections
-    connects = ""
-
+    connect_lines = []
     for i in range(n_dna - 1):
-        chain_idx = np.searchsorted(chrom_ends, i)
-        if i in chrom_ends:
-            chain_idx += 1
-        if i not in chrom_ends - 1:
-            [atom_type1, res_name1, atom_name1, cl1] = (
-                ["HETATM", "ALB", "CB", chr(65 + chain_idx)]
-                if (i in chrom_ends)
-                else ["ATOM", "ALA", "CA", chr(65 + chain_idx)]
+        if i not in ends_prev_set:
+            chain_idx = chain_idxs[i]
+            cl = chr(65 + chain_idx)
+            if i in ends_set:
+                res_name1, atom_name1 = "ALB", "CB"
+            else:
+                res_name1, atom_name1 = "ALA", "CA"
+            if (i + 1) in ends_prev_set:
+                res_name2, atom_name2 = "ALB", "CB"
+            else:
+                res_name2, atom_name2 = "ALA", "CA"
+            connect_lines.append(
+                f"D{i + 1} covale {res_name1} {cl} {i + 1} {atom_name1} "
+                f"{res_name2} {cl} {i + 2} {atom_name2}\n"
             )
-            [atom_type2, res_name2, atom_name2, cl2] = (
-                ["HETATM", "ALB", "CB", chr(65 + chain_idx)]
-                if (i + 1 in chrom_ends - 1)
-                else ["ATOM", "ALA", "CA", chr(65 + chain_idx)]
-            )
-            connects += f"D{i+1} covale {res_name1} {cl1} {i+1} {atom_name1} {res_name2} {cl2} {i+2} {atom_name2}\n"
 
     # Save files
     mmcif_file_name = path + "MultiMM_init.cif"
     atomhead = mmcif_atomhead()
     conhead = mmcif_connecthead()
-    mmcif_file_content = atomhead + atoms + "\n" + conhead + connects
+    mmcif_file_content = atomhead + "".join(atom_lines) + "\n" + conhead + "".join(connect_lines)
 
     with open(mmcif_file_name, "w") as f:
         f.write(mmcif_file_content)
@@ -367,102 +358,68 @@ def build_init_mmcif(
 
 def write_mmcif(coords, chrom_ends, path):
     # Write the positions in .mmcif file
-    atoms = ""
+    n_coords = len(coords)
+    chrom_ends_arr = np.asarray(chrom_ends, dtype=int)
+    ends_set = set(chrom_ends_arr.tolist())
+    ends_prev_set = {x - 1 for x in ends_set}
+    chain_idxs = np.searchsorted(chrom_ends_arr, np.arange(n_coords), side="right").tolist()
+    xs = coords[:, 0].tolist()
+    ys = coords[:, 1].tolist()
+    zs = coords[:, 2].tolist()
 
-    ## DNA beads
-    for i in range(len(coords)):
-        chain_idx = np.searchsorted(chrom_ends, i)
-        if i in chrom_ends:
-            chain_idx += 1
-        [res_name, atom_name, cl] = (
-            ["ALB", "CB", chr(65 + chain_idx)]
-            if (i in chrom_ends) | (i in chrom_ends - 1)
-            else ["ALA", "CA", chr(65 + chain_idx)]
+    atom_lines = []
+    for i in range(n_coords):
+        chain_idx = chain_idxs[i]
+        cl = chr(65 + chain_idx)
+        if (i in ends_set) or (i in ends_prev_set):
+            res_name, atom_name = "ALB", "CB"
+        else:
+            res_name, atom_name = "ALA", "CA"
+        atom_lines.append(
+            f"ATOM {i + 1} D {atom_name} . {res_name} {cl} {chain_idx} {i + 1} ? "
+            f"{xs[i]:.3f} {ys[i]:.3f} {zs[i]:.3f}\n"
         )
-        atoms += "{0:} {1:} {2:} {3:} {4:} {5:} {6:} {7:} {8:} " "{9:} {10:.3f} {11:.3f} {12:.3f}\n".format(
-            "ATOM",
-            i + 1,
-            "D",
-            atom_name,
-            ".",
-            res_name,
-            cl,
-            chain_idx,
-            i + 1,
-            "?",
-            coords[i, 0],
-            coords[i, 1],
-            coords[i, 2],
-        )
-
-    # Write connections
-    connects = ""
-
-    for i in range(len(coords) - 1):
-        chain_idx = np.searchsorted(chrom_ends, i)
-        if i in chrom_ends:
-            chain_idx += 1
-        if i not in chrom_ends - 1:
-            [res_name1, atom_name1, cl1] = (
-                ["ALB", "CB", chr(65 + chain_idx)] if (i in chrom_ends) else ["ALA", "CA", chr(65 + chain_idx)]
-            )
-            [res_name2, atom_name2, cl2] = (
-                ["ALB", "CB", chr(65 + chain_idx)] if (i + 1 in chrom_ends - 1) else ["ALA", "CA", chr(65 + chain_idx)]
-            )
-            connects += f"D{i+1} covale {res_name1} {cl1} {i+1} {atom_name1} {res_name2} {cl2} {i+2} {atom_name2}\n"
 
     # Save files
-    ## .pdb
     atomhead = mmcif_atomhead()
-    mmcif_file_content = atomhead + atoms  # +conhead+connects
+    mmcif_file_content = atomhead + "".join(atom_lines)
 
-    f = open(path, "w")
-    f.write(mmcif_file_content)
-    f.close()
+    with open(path, "w") as f:
+        f.write(mmcif_file_content)
 
 
 def write_mmcif_chrom(coords, path):
     # Write the positions in .mmcif file
-    atoms = ""
+    n_coords = len(coords)
+    last_idx = n_coords - 1
+    xs = coords[:, 0].tolist()
+    ys = coords[:, 1].tolist()
+    zs = coords[:, 2].tolist()
 
-    ## DNA beads
-    for i in range(len(coords)):
-        [res_name, atom_name, cl] = ["ALA", "CA", "A"] if (i != 0 and i != len(coords) - 1) else ["ALB", "CA", "A"]
-        atoms += "{0:} {1:} {2:} {3:} {4:} {5:} {6:} {7:} {8:} " "{9:} {10:.3f} {11:.3f} {12:.3f}\n".format(
-            "ATOM",
-            i + 1,
-            "D",
-            atom_name,
-            ".",
-            res_name,
-            cl,
-            1,
-            i + 1,
-            "?",
-            coords[i, 0],
-            coords[i, 1],
-            coords[i, 2],
+    atom_lines = []
+    for i in range(n_coords):
+        res_name = "ALA" if (i != 0 and i != last_idx) else "ALB"
+        atom_lines.append(
+            f"ATOM {i + 1} D CA . {res_name} A 1 {i + 1} ? "
+            f"{xs[i]:.3f} {ys[i]:.3f} {zs[i]:.3f}\n"
         )
 
     # Write connections
-    connects = ""
-
-    for i in range(len(coords) - 1):
-        [res_name1, atom_name1, cl1] = ["ALA", "CA", "A"] if (i != 0 and i != (len(coords) - 1)) else ["ALB", "CA", "A"]
-        [res_name2, atom_name2, cl2] = (
-            ["ALA", "CA", "A"] if ((i + 1) != 0 and (i + 1) != (len(coords) - 1)) else ["ALB", "CA", "A"]
+    connect_lines = []
+    for i in range(last_idx):
+        res_name1 = "ALA" if (i != 0 and i != last_idx) else "ALB"
+        res_name2 = "ALA" if ((i + 1) != 0 and (i + 1) != last_idx) else "ALB"
+        connect_lines.append(
+            f"D{i + 1} covale {res_name1} A {i + 1} CA {res_name2} A {i + 2} CA\n"
         )
-        connects += f"D{i+1} covale {res_name1} {cl1} {i+1} {atom_name1} {res_name2} {cl2} {i+2} {atom_name2}\n"
 
     # Save files
-    ## .pdb
     atomhead = mmcif_atomhead()
     conhead = mmcif_connecthead()
-    mmcif_file_content = atomhead + atoms + conhead + connects
+    mmcif_file_content = atomhead + "".join(atom_lines) + conhead + "".join(connect_lines)
 
-    f = open(path, "w")
-    f.write(mmcif_file_content)
-    f.close()
+    with open(path, "w") as f:
+        f.write(mmcif_file_content)
 
 
 def generate_psf(n: int, file_name="stochastic_LE.psf", title="No title provided"):
@@ -551,13 +508,12 @@ def get_coordinates_cif(file):
     V = list()
 
     with open(file, "r") as f:
-        lines = f.readlines()
-        for line in lines:
-            if line.startswith("ATOM"):
+        for line in f:
+            if line.startswith("ATOM") or line.startswith("HETATM"):
                 columns = line.split()
-                x = eval(columns[10])
-                y = eval(columns[11])
-                z = eval(columns[12])
+                x = float(columns[10])
+                y = float(columns[11])
+                z = float(columns[12])
                 V.append([x, y, z])
 
     return np.array(V)
@@ -586,13 +542,12 @@ def get_df_cif(file):
         list(),
     )
     with open(file, "r") as f:
-        lines = f.readlines()
-        for line in lines:
-            columns = line.split()
-            if line.startswith("ATOM"):
-                xs.append(eval(columns[10]))
-                ys.append(eval(columns[11]))
-                zs.append(eval(columns[12]))
+        for line in f:
+            if line.startswith("ATOM") or line.startswith("HETATM"):
+                columns = line.split()
+                xs.append(float(columns[10]))
+                ys.append(float(columns[11]))
+                zs.append(float(columns[12]))
                 residues.append(columns[5])
                 atoms.append(columns[3])
                 res_idxs.append(int(columns[8]))

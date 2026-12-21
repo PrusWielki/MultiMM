@@ -32,6 +32,16 @@ def test_pool_weights_rows_sum_to_one():
     assert w.shape[0] == 10 or w.shape[1] == 10
 
 
+def test_sparse_pool_matches_dense(mat):
+    for n_out in (10, 27, 40, 65):
+        w_dense = rh._pool_weights(mat.shape[0], n_out)
+        expected = w_dense @ mat @ w_dense.T
+        expected = 0.5 * (expected + expected.T)
+        np.fill_diagonal(expected, 0.0)
+        got = rh.pool_to_n_beads(mat, n_out)
+        assert np.allclose(got, expected, atol=1e-12)
+
+
 def test_handle_missing_bins_fills_short_gap(mat):
     m = mat.copy()
     m[10, :] = 0

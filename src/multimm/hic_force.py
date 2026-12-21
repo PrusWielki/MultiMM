@@ -274,12 +274,28 @@ def build_boltzmann_force(
     else:
         log.warning("  contact matrix is all-zero — no bonds will be added")
 
-    # nonzero pairs directly — cheaper than triu_indices+mask at scale (C is
-    # guaranteed non-negative, so nonzero == ">0")
-    rows_all, cols_all = np.nonzero(C)
-    mask       = rows_all < cols_all
-    rows, cols = rows_all[mask], cols_all[mask]
-    c_vals     = C[rows, cols]
+    # nonzero upper-triangle pairs in row chunks — avoids duplicating the full
+    # matrix via triu() or holding both triangles' index arrays in RAM at once
+    row_chunks, col_chunks, val_chunks = [], [], []
+    row_block = 512
+    for r0 in range(0, N_beads, row_block):
+        r1 = min(r0 + row_block, N_beads)
+        sub = C[r0:r1]
+        rr, cc = np.nonzero(sub)
+        rr_abs = rr + r0
+        keep = rr_abs < cc
+        if np.any(keep):
+            row_chunks.append(rr_abs[keep].astype(np.int32, copy=False))
+            col_chunks.append(cc[keep].astype(np.int32, copy=False))
+            val_chunks.append(sub[rr[keep], cc[keep]])
+    if row_chunks:
+        rows = np.concatenate(row_chunks)
+        cols = np.concatenate(col_chunks)
+        c_vals = np.concatenate(val_chunks)
+    else:
+        rows = np.empty(0, dtype=np.int32)
+        cols = np.empty(0, dtype=np.int32)
+        c_vals = np.empty(0, dtype=np.float64)
 
     n_bonds = len(rows)
     log.info("  pairs with nonzero contact strength: %d  (%.2f%% of upper triangle)",
@@ -333,12 +349,20 @@ def build_boltzmann_force(
     force.addPerBondParameter("r_lo")
     force.addPerBondParameter("r_hi")
 
-    # tolist() + local addBond binding avoids per-iteration numpy overhead
-    rows_l, cols_l = rows.tolist(), cols.tolist()
-    c_vals_l, r_lo_l, r_hi_l = c_vals.tolist(), r_lo.tolist(), r_hi.tolist()
+    # chunked tolist() + local addBond avoids per-iteration numpy overhead
+    # without materialising five full-length Python lists simultaneously at scale
     add_bond = force.addBond
-    for r_i, c_i, cv, rlo, rhi in zip(rows_l, cols_l, c_vals_l, r_lo_l, r_hi_l):
-        add_bond(r_i, c_i, [cv, rlo, rhi])
+    bond_chunk = 100_000
+    for start in range(0, n_bonds, bond_chunk):
+        end = min(start + bond_chunk, n_bonds)
+        for r_i, c_i, cv, rlo, rhi in zip(
+            rows[start:end].tolist(),
+            cols[start:end].tolist(),
+            c_vals[start:end].tolist(),
+            r_lo[start:end].tolist(),
+            r_hi[start:end].tolist(),
+        ):
+            add_bond(r_i, c_i, [cv, rlo, rhi])
 
     force.setForceGroup(force_group)
     log.info("  Hi-C Boltzmann-PMF force ready  (%d bonds)", n_bonds)

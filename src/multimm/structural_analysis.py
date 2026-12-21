@@ -160,8 +160,7 @@ def analyze_structure(V, save_path, name="structure"):
     spatial_dists = []
 
     for s in range(1, min(500, N // 2)):
-        idx = np.arange(N - s)
-        d = np.linalg.norm(V[idx + s] - V[idx], axis=1)
+        d = np.linalg.norm(V[s:] - V[:-s], axis=1)
 
         separations.append(s)
         spatial_dists.append(np.mean(d))
@@ -169,16 +168,16 @@ def analyze_structure(V, save_path, name="structure"):
     separations = np.array(separations)
     spatial_dists = np.array(spatial_dists)
 
-    # local compaction (sliding window Rg)
+    # local compaction (sliding window Rg) in O(N) via cumulative sums on COM-centered Vc
     window = max(10, N // 100)
-    local_rg = []
-
-    for i in range(N - window):
-        chunk = V[i:i + window]
-        cm = np.mean(chunk, axis=0)
-        local_rg.append(np.sqrt(np.mean(np.sum((chunk - cm) ** 2, axis=1))))
-
-    local_rg = np.array(local_rg)
+    if N > window:
+        cs_v = np.vstack([np.zeros((1, 3), dtype=np.float64), np.cumsum(Vc, axis=0)])
+        cs_v2 = np.concatenate(([0.0], np.cumsum(np.sum(Vc ** 2, axis=1))))
+        win_mean_v = (cs_v[window:N] - cs_v[:N - window]) / window
+        win_mean_v2 = (cs_v2[window:N] - cs_v2[:N - window]) / window
+        local_rg = np.sqrt(np.maximum(win_mean_v2 - np.sum(win_mean_v ** 2, axis=1), 0.0))
+    else:
+        local_rg = np.array([], dtype=np.float64)
 
     # REPORT
     report_path = os.path.join(base, f"{name}_report.txt")

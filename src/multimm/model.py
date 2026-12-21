@@ -977,14 +977,13 @@ class MultiMM:
     def add_harmonic_bonds(self):
         self.bond_force = mm.HarmonicBondForce()
         self._register_force(self.bond_force, "Harmonic bonds")
+        chr_ends_set = set(np.asarray(self.chr_ends, dtype=int).tolist())
+        r0 = self.args.POL_HARMONIC_BOND_R0
+        k = self.args.POL_HARMONIC_BOND_K
+        add_bond = self.bond_force.addBond
         for i in range(self.system.getNumParticles() - 1):
-            if i not in self.chr_ends:
-                self.bond_force.addBond(
-                    i,
-                    i + 1,
-                    self.args.POL_HARMONIC_BOND_R0,
-                    self.args.POL_HARMONIC_BOND_K,
-                )
+            if i not in chr_ends_set:
+                add_bond(i, i + 1, r0, k)
         self.system.addForce(self.bond_force)
 
     def add_loops(self):
@@ -1059,15 +1058,14 @@ class MultiMM:
     def add_stiffness(self):
         self.angle_force = mm.HarmonicAngleForce()
         self._register_force(self.angle_force, "Harmonic angles")
+        chr_ends_set = set(np.asarray(self.chr_ends, dtype=int).tolist())
+        chr_ends_prev_set = {x - 1 for x in chr_ends_set}
+        r0 = self.args.POL_HARMONIC_ANGLE_R0
+        k = self.args.POL_HARMONIC_ANGLE_CONSTANT_K
+        add_angle = self.angle_force.addAngle
         for i in range(self.system.getNumParticles() - 2):
-            if (i not in self.chr_ends) and (i not in self.chr_ends - 1):
-                self.angle_force.addAngle(
-                    i,
-                    i + 1,
-                    i + 2,
-                    self.args.POL_HARMONIC_ANGLE_R0,
-                    self.args.POL_HARMONIC_ANGLE_CONSTANT_K,
-                )
+            if (i not in chr_ends_set) and (i not in chr_ends_prev_set):
+                add_angle(i, i + 1, i + 2, r0, k)
         self.system.addForce(self.angle_force)
 
     def initialize_simulation(self):
@@ -1369,11 +1367,12 @@ class MultiMM:
 
         # Save the minimized structure
         self.state = self.simulation.context.getState(getPositions=True)
-        PDBxFile.writeFile(
-            self.pdb.topology,
-            self.state.getPositions(),
-            open(self.save_path + "model/MultiMM_minimized.cif", "w"),
-        )
+        with open(self.save_path + "model/MultiMM_minimized.cif", "w") as _f:
+            PDBxFile.writeFile(
+                self.pdb.topology,
+                self.state.getPositions(),
+                _f,
+            )
 
         # Cache minimised positions for the MD-mobility quality check.
         # getPositions(asNumpy=True) returns an OpenMM Quantity; extract nm values.
@@ -1528,13 +1527,19 @@ class MultiMM:
                 _comp_val = _comp_state.getPotentialEnergy().value_in_unit(pot.unit)
                 self.md_history["energy_components"][_name].append(_comp_val)
 
+            # Pull positions once as a NumPy array for both RMSD and RMSF
+            pos_c = None
+            try:
+                pos_q = state.getPositions(asNumpy=True)
+                pos = np.asarray(pos_q.value_in_unit(nanometers), dtype=np.float64)   # (N, 3)
+                pos_c = pos - pos.mean(axis=0)
+            except Exception:
+                pass   # silently skip on rare Quantity conversion issues
+
             # RMSD vs minimised structure (COM-removed, in nm)
-            if self.minimized_positions is not None:
+            if self.minimized_positions is not None and pos_c is not None:
                 try:
-                    pos_q = state.getPositions(asNumpy=True)
-                    pos   = np.array(pos_q.value_in_unit(nanometers))   # (N, 3)
                     ref   = self.minimized_positions                     # (N, 3)
-                    pos_c = pos - pos.mean(axis=0)
                     ref_c = ref - ref.mean(axis=0)
                     rmsd  = float(np.sqrt(np.mean(np.sum((pos_c - ref_c) ** 2, axis=1))))
                     self.md_history["rmsd"].append(rmsd)
@@ -1545,15 +1550,10 @@ class MultiMM:
             # minimised-structure reference above) — a global picture of how
             # much each bead moves over the whole trajectory, not just a
             # single-frame snapshot.
-            try:
-                pos_q = state.getPositions(asNumpy=True)
-                pos_f = np.array(pos_q.value_in_unit(nanometers))   # (N, 3)
-                pos_fc = pos_f - pos_f.mean(axis=0)
-                _rmsf_sum += pos_fc
-                _rmsf_sumsq += np.sum(pos_fc ** 2, axis=1)
+            if pos_c is not None:
+                _rmsf_sum += pos_c
+                _rmsf_sumsq += np.sum(pos_c ** 2, axis=1)
                 _rmsf_n += 1
-            except Exception:
-                pass
 
             # Per-bead velocities (nm/ps, OpenMM convention) — keep the last
             # frame as a representative equilibrium snapshot for the
@@ -1567,21 +1567,23 @@ class MultiMM:
             # SAVE FRAME — every iteration saves one CIF; loop runs TRJ_FRAMES
             # times so exactly TRJ_FRAMES files are written.
             self.state = state
-            PDBxFile.writeFile(
-                self.pdb.topology,
-                self.state.getPositions(),
-                open(self.save_path + f"md_frames/frame_{i+1}.cif", "w"),
-            )
+            with open(self.save_path + f"md_frames/frame_{i+1}.cif", "w") as _f:
+                PDBxFile.writeFile(
+                    self.pdb.topology,
+                    self.state.getPositions(),
+                    _f,
+                )
             md_stage.tick()
         md_stage.finish()
         end = time.time()
         elapsed = end - start
         self.state = self.simulation.context.getState(getPositions=True)
-        PDBxFile.writeFile(
-            self.pdb.topology,
-            self.state.getPositions(),
-            open(self.save_path + "model/MultiMM_afterMD.cif", "w"),
-        )
+        with open(self.save_path + "model/MultiMM_afterMD.cif", "w") as _f:
+            PDBxFile.writeFile(
+                self.pdb.topology,
+                self.state.getPositions(),
+                _f,
+            )
         try:
             target_temp = self.args.SIM_TEMPERATURE
             if hasattr(target_temp, "value_in_unit"):

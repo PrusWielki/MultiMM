@@ -161,6 +161,15 @@ def insulation_score(mat: np.ndarray, window: int = 10) -> np.ndarray:
 # implementation, shared with plots.py and hic_force.py) — imported above.
 
 
+def _pc1_from_oe(oe: np.ndarray) -> np.ndarray:
+    """First principal component (PC1) of an already OE-normalised matrix."""
+    from sklearn.decomposition import PCA
+    # mean-centre rows
+    oe_c = oe - oe.mean(axis=1, keepdims=True)
+    pca = PCA(n_components=1)
+    return pca.fit_transform(oe_c)[:, 0]
+
+
 def pc1_of_oe(mat: np.ndarray) -> np.ndarray:
     """First principal component (PC1) of the O/E-normalised contact matrix.
 
@@ -176,13 +185,7 @@ def pc1_of_oe(mat: np.ndarray) -> np.ndarray:
     -------
     pc1 : ndarray, shape (N,)
     """
-    from sklearn.decomposition import PCA
-    oe = oe_matrix(mat)
-    # mean-centre rows
-    oe_c = oe - oe.mean(axis=1, keepdims=True)
-    pca = PCA(n_components=1)
-    pc1 = pca.fit_transform(oe_c)[:, 0]
-    return pc1
+    return _pc1_from_oe(oe_matrix(mat))
 
 
 def inverse_contact_matrix(dist_map: np.ndarray, eps: float = 1e-3) -> np.ndarray:
@@ -719,8 +722,8 @@ def validate_hic_model(
     # and exp land on the same absolute convention and can be correlated
     # directly (signed), without losing compartment identity to abs(). Then
     # smoothed and normalized to [-1, 1] (sign-preserving), same as insulation.
-    sim_pc1 = align_pc1_sign(pc1_of_oe(sim_contact), bead_contact_density(sim_contact))
-    exp_pc1 = align_pc1_sign(pc1_of_oe(hic_r),       bead_contact_density(hic_r))
+    sim_pc1 = align_pc1_sign(_pc1_from_oe(sim_oe), bead_contact_density(sim_contact))
+    exp_pc1 = align_pc1_sign(_pc1_from_oe(exp_oe), bead_contact_density(hic_r))
     sim_pc1 = _normalize_signed(_smooth_signal(sim_pc1, PC1_SMOOTH_SIGMA))
     exp_pc1 = _normalize_signed(_smooth_signal(exp_pc1, PC1_SMOOTH_SIGMA))
     r_pc1, p_pc1 = _pearson(sim_pc1, exp_pc1)
@@ -755,7 +758,7 @@ def validate_hic_model(
         rw_ins              = _normalize01(_smooth_signal(rw_ins, INSULATION_SMOOTH_SIGMA))
         r_ins_rw, _         = _pearson(rw_ins, exp_ins)
 
-        rw_pc1              = align_pc1_sign(pc1_of_oe(rw_contact), bead_contact_density(rw_contact))
+        rw_pc1              = align_pc1_sign(_pc1_from_oe(rw_oe), bead_contact_density(rw_contact))
         rw_pc1              = _normalize_signed(_smooth_signal(rw_pc1, PC1_SMOOTH_SIGMA))
         r_pc1_rw, _         = _pearson(rw_pc1, exp_pc1)
 
@@ -823,6 +826,7 @@ def validate_hic_model(
             sim_contact, hic_r, plots_dir,
             name="hic_comparison_single",
             rw_matrix=rw_contact if rw_ok else None,
+            sim_oe=sim_oe, exp_oe=exp_oe, rw_oe=rw_oe if rw_ok else None,
         )
         plot_hic_validation_curves(
             sim_decay, exp_decay, rw_decay if rw_ok else None,
@@ -955,8 +959,8 @@ def validate_hic_ensemble(
     # correlate directly (signed) instead of via abs(). Smoothed and
     # normalized to [-1, 1] (sign-preserving) before correlating, same as
     # insulation above.
-    sim_pc1 = align_pc1_sign(pc1_of_oe(inv_avg), bead_contact_density(inv_avg))
-    exp_pc1 = align_pc1_sign(pc1_of_oe(hic_r),   bead_contact_density(hic_r))
+    sim_pc1 = align_pc1_sign(_pc1_from_oe(sim_oe), bead_contact_density(inv_avg))
+    exp_pc1 = align_pc1_sign(_pc1_from_oe(exp_oe), bead_contact_density(hic_r))
     sim_pc1 = _normalize_signed(_smooth_signal(sim_pc1, PC1_SMOOTH_SIGMA))
     exp_pc1 = _normalize_signed(_smooth_signal(exp_pc1, PC1_SMOOTH_SIGMA))
     r_pc1, p_pc1 = _pearson(sim_pc1, exp_pc1)
@@ -988,7 +992,7 @@ def validate_hic_ensemble(
         rw_ins              = _normalize01(_smooth_signal(rw_ins, INSULATION_SMOOTH_SIGMA))
         r_ins_rw, _         = _pearson(rw_ins, exp_ins)
 
-        rw_pc1              = align_pc1_sign(pc1_of_oe(rw_contact), bead_contact_density(rw_contact))
+        rw_pc1              = align_pc1_sign(_pc1_from_oe(rw_oe), bead_contact_density(rw_contact))
         rw_pc1              = _normalize_signed(_smooth_signal(rw_pc1, PC1_SMOOTH_SIGMA))
         r_pc1_rw, _         = _pearson(rw_pc1, exp_pc1)
 
@@ -1057,6 +1061,7 @@ def validate_hic_ensemble(
             inv_avg, hic_r, plots_dir,
             name="hic_comparison_ensemble",
             rw_matrix=rw_contact if rw_ok else None,
+            sim_oe=sim_oe, exp_oe=exp_oe, rw_oe=rw_oe if rw_ok else None,
         )
         plot_hic_validation_curves(
             sim_decay, exp_decay, rw_decay if rw_ok else None,
@@ -1435,13 +1440,35 @@ def validate_distance_vs_strength(
     H = preprocess_hic_matrix(hic_matrix, N, already_balanced=False, oe_normalize=oe_normalize)
 
     rng = np.random.default_rng(seed)
-    rows, cols = np.triu_indices(N, k=max(1, min_sep))
-    if rows.size == 0:
+    k_min = max(1, min_sep)
+    n_eligible = (N - k_min) * (N - k_min + 1) // 2 if N > k_min else 0
+    if n_eligible == 0:
         _log.warning("validate_distance_vs_strength: no eligible pairs (N too small?)")
         return {}
-    if rows.size > n_pairs:
-        sel = rng.choice(rows.size, size=n_pairs, replace=False)
-        rows, cols = rows[sel], cols[sel]
+    if n_eligible <= n_pairs or N <= 2000:
+        rows, cols = np.triu_indices(N, k=k_min)
+        if rows.size > n_pairs:
+            sel = rng.choice(rows.size, size=n_pairs, replace=False)
+            rows, cols = rows[sel], cols[sel]
+    else:
+        # Sample upper-triangle pairs with cols - rows >= k_min without
+        # materialising full O(N^2) triu_indices arrays.
+        r_parts, c_parts = [], []
+        collected = 0
+        while collected < n_pairs:
+            need = n_pairs - collected
+            draw = max(need * 3, 256)
+            i_idx = rng.integers(0, N, size=draw)
+            j_idx = rng.integers(0, N, size=draw)
+            lo = np.minimum(i_idx, j_idx)
+            hi = np.maximum(i_idx, j_idx)
+            keep = (hi - lo) >= k_min
+            if np.any(keep):
+                r_parts.append(lo[keep])
+                c_parts.append(hi[keep])
+                collected += int(keep.sum())
+        rows = np.concatenate(r_parts)[:n_pairs]
+        cols = np.concatenate(c_parts)[:n_pairs]
 
     strength = H[rows, cols]
     dist = np.linalg.norm(coords[rows] - coords[cols], axis=1)

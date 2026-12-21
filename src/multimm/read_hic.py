@@ -45,6 +45,7 @@ import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 from scipy.ndimage import gaussian_filter, median_filter
+from scipy.sparse import csr_matrix
 
 try:
     from logger import setup_logger
@@ -554,6 +555,39 @@ def _pool_weights(N_in: int, N_out: int) -> np.ndarray:
     return W
 
 
+def _pool_weights_sparse(N_in: int, N_out: int) -> csr_matrix:
+    """Sparse CSR version of :func:`_pool_weights` (O(N) nonzeros instead of
+    O(N^2) dense), keeping ``W @ H @ W.T`` O(N^2) instead of O(N^3)."""
+    edges = np.linspace(0.0, float(N_in), N_out + 1)
+    indptr = np.empty(N_out + 1, dtype=np.int64)
+    indptr[0] = 0
+    indices_list: List[int] = []
+    data_list: List[float] = []
+
+    for i in range(N_out):
+        lo, hi = edges[i], edges[i + 1]
+        j0 = int(np.floor(lo))
+        j1 = min(int(np.ceil(hi)), N_in)
+        row_start = len(data_list)
+        row_sum = 0.0
+        for j in range(j0, j1):
+            overlap = min(float(j + 1), hi) - max(float(j), lo)
+            if overlap > 0.0:
+                indices_list.append(j)
+                data_list.append(overlap)
+                row_sum += overlap
+        if row_sum > 0.0:
+            inv_sum = 1.0 / row_sum
+            for k in range(row_start, len(data_list)):
+                data_list[k] *= inv_sum
+        indptr[i + 1] = len(data_list)
+
+    return csr_matrix(
+        (np.asarray(data_list, dtype=np.float64), np.asarray(indices_list, dtype=np.int32), indptr),
+        shape=(N_out, N_in),
+    )
+
+
 def pool_to_n_beads(H: np.ndarray, N_beads: int) -> np.ndarray:
     """
     Resize a contact matrix to **exactly** N_beads × N_beads using a
@@ -611,8 +645,9 @@ def pool_to_n_beads(H: np.ndarray, N_beads: int) -> np.ndarray:
             N_in, N_beads, N_in / N_beads,
         )
 
-    W     = _pool_weights(N_in, N_beads)   # (N_beads, N_in)
-    H_out = W @ H @ W.T                    # (N_beads, N_beads)
+    W     = _pool_weights_sparse(N_in, N_beads)  # (N_beads, N_in) sparse CSR
+    # W @ (W @ H.T).T == W @ H @ W.T using fast sparse-dense C++ matmuls
+    H_out = W @ (W @ H.T).T                      # (N_beads, N_beads)
 
     # enforce exact shape (guard against floating-point edge cases)
     assert H_out.shape == (N_beads, N_beads), (
